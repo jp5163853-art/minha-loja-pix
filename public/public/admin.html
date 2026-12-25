@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Administração - Minha Loja PIX</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+}
+
+header {
+    background: #172438;
+    padding: 22px;
+    text-align: center;
+    border-bottom: 2px solid #00c896;
+}
+
+header h1 {
+    margin: 0;
+    color: #00e0a0;
+}
+
+header p {
+    color: #aab8ca;
+}
+
+.container {
+    padding: 20px;
+    max-width: 700px;
+    margin: auto;
+}
+
+.card {
+    background: #1c2b40;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 18px;
+}
+
+.card h2 {
+    margin-top: 0;
+    color: #00e0a0;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 13px;
+    margin: 8px 0;
+    border: 1px solid #34465f;
+    border-radius: 8px;
+    background: #101827;
+    color: white;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    background: #00c896;
+    color: #071b18;
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+.product {
+    padding: 12px;
+    border-bottom: 1px solid #34465f;
+}
+
+a {
+    color: #00e0a0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>MINHA LOJA PIX</h1>
+    <p>Painel Administrativo</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>📊 Administração</h2>
+        <p>Bem-vindo ao painel da sua loja!</p>
+        <p>Gerencie seus produtos em um só lugar.</p>
+    </div>
+
+    <div class="card">
+        <h2>➕ Cadastrar Produto</h2>
+
+        <input id="nome" placeholder="Nome do produto">
+
+        <input id="preco" type="number" step="0.01"
+        placeholder="Preço (R$)">
+
+        <textarea id="descricao"
+        placeholder="Descrição do produto"></textarea>
+
+        <button onclick="adicionarProduto()">
+            Cadastrar Produto
+        </button>
+    </div>
+
+    <div class="card">
+        <h2>📦 Produtos cadastrados</h2>
+        <div id="lista"></div>
+    </div>
+
+    <div class="card">
+        <a href="/">← Voltar para a loja</a>
+    </div>
+
+</div>
+
+<script>
+function carregarProdutos() {
+    const produtos = JSON.parse(
+        localStorage.getItem("produtos") || "[]"
+    );
+
+    document.getElementById("lista").innerHTML =
+        produtos.map((p, i) => `
+        <div class="product">
+            <strong>${p.nome}</strong>
+            <p>R$ ${Number(p.preco).toFixed(2)}</p>
+            <p>${p.descricao}</p>
+            <button onclick="excluirProduto(${i})">
+                Excluir
+            </button>
+        </div>
+    `).join("");
+}
+
+function adicionarProduto() {
+    const nome = document.getElementById("nome").value.trim();
+    const preco = document.getElementById("preco").value;
+    const descricao = document.getElementById("descricao").value.trim();
+
+    if (!nome || !preco || Number(preco) <= 0) {
+        alert("Preencha o nome e um preço válido!");
+        return;
+    }
+
+    const produtos = JSON.parse(
+        localStorage.getItem("produtos") || "[]"
+    );
+
+    produtos.push({ nome, preco, descricao });
+
+    localStorage.setItem("produtos", JSON.stringify(produtos));
+
+    document.getElementById("nome").value = "";
+    document.getElementById("preco").value = "";
+    document.getElementById("descricao").value = "";
+
+    carregarProdutos();
+    alert("Produto cadastrado neste navegador!");
+}
+
+function excluirProduto(i) {
+    const produtos = JSON.parse(
+        localStorage.getItem("produtos") || "[]"
+    );
+
+    produtos.splice(i, 1);
+    localStorage.setItem("produtos", JSON.stringify(produtos));
+
+    carregarProdutos();
+}
+
+carregarProdutos();
+</script>
+
+</body>
+</html>
