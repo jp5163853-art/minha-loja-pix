@@ -1,1 +1,77 @@
-public/index.html:
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minha Loja PIX</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f3f4f6;
+    color: #222;
+}
+header {
+    background: #111827;
+    color: white;
+    padding: 25px 15px;
+    text-align: center;
+}
+main {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 15px;
+}
+.welcome, .product {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    text-align: center;
+}
+.products {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+    gap: 15px;
+    margin-top: 20px;
+}
+button {
+    background: #16a34a;
+    color: white;
+    border: 0;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 16px;
+}
+footer {
+    text-align: center;
+    padding: 25px;
+}
+</style>
+</head>
+<body>
+<header>
+    <h1>Minha Loja PIX</h1>
+    <p>Sua loja online</p>
+</header>
+<main>
+    <section class="welcome">
+        <h2>Bem-vindo à nossa loja!</h2>
+        <p>Confira nossos produtos e novidades.</p>
+    </section>
+    <section class="products">
+        <div class="product">
+            <h3>Produto 1</h3>
+            <p>R$ 29,90</p>
+            <button onclick="alert('Em breve!')">Comprar</button>
+        </div>
+        <div class="product">
+            <h3>Produto 2</h3>
+            <p>R$ 49,90</p>
+            <button onclick="alert('Em breve!')">Comprar</button>
+        </div>
+    </section>
+</main>
+<footer>© 2026 Minha Loja PIX</footer>
+</body>
+</html>
