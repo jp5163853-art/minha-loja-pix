@@ -1,65 +1,20 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Painel Administrativo - Minha Loja PIX</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Minha Loja PIX</title>
 <style>
-body {
-    font-family: Arial, sans-serif;
-    background: #f1f5f9;
-    margin: 0;
-    padding: 20px;
-}
-.container {
-    max-width: 700px;
-    margin: auto;
-}
-header {
-    background: #123b75;
-    color: white;
-    padding: 22px;
-    border-radius: 12px;
-}
-.card {
-    background: white;
-    padding: 20px;
-    margin-top: 18px;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px #0001;
-}
-.status {
-    color: green;
-    font-weight: bold;
-}
-input, button {
-    width: 100%;
-    padding: 12px;
-    margin-top: 10px;
-    box-sizing: border-box;
-}
-button {
-    background: #123b75;
-    color: white;
-    border: 0;
-    border-radius: 7px;
-    cursor: pointer;
-}
+body{font-family:Arial;background:#f1f5f9;padding:20px}
+.container{max-width:600px;margin:auto}
+.card{background:white;padding:20px;margin:15px 0;border-radius:10px}
+input,button{width:100%;padding:12px;margin-top:10px;box-sizing:border-box}
+button{background:#123b75;color:white;border:0;border-radius:6px}
 </style>
 </head>
 <body>
 <div class="container">
-<header>
 <h1>Painel Administrativo</h1>
-<p>Minha Loja PIX</p>
-</header>
-
-<div class="card">
-<h2>Informações da loja</h2>
-<p>Loja: Minha Loja PIX</p>
-<p>Status: <span class="status">Online</span></p>
-</div>
 
 <div class="card">
 <h2>Cadastrar produto</h2>
@@ -71,59 +26,53 @@ button {
 
 <div class="card">
 <h2>Produtos cadastrados</h2>
-<div id="produtos">Nenhum produto cadastrado.</div>
+<div id="produtos">Carregando...</div>
 </div>
 </div>
 
 <script>
-function carregar() {
-    const produtos = JSON.parse(localStorage.getItem("produtos") || "[]");
-    const area = document.getElementById("produtos");
-
-    if (produtos.length === 0) {
-        area.textContent = "Nenhum produto cadastrado.";
-        return;
-    }
-
-    area.innerHTML = "";
-    produtos.forEach((p, i) => {
-        const item = document.createElement("p");
-        item.textContent = p.nome + " - R$ " +
-            Number(p.preco).toFixed(2).replace(".", ",");
-        const botao = document.createElement("button");
-        botao.textContent = "Excluir";
-        botao.onclick = () => excluir(i);
-        item.appendChild(botao);
-        area.appendChild(item);
-    });
+async function carregar(){
+ const area=document.getElementById("produtos");
+ try{
+  const resposta=await fetch("/api/produtos");
+  if(!resposta.ok) throw new Error();
+  const produtos=await resposta.json();
+  area.innerHTML="";
+  produtos.forEach(p=>{
+   const item=document.createElement("p");
+   item.textContent=p.nome+" - R$ "+Number(p.preco).toFixed(2);
+   area.appendChild(item);
+  });
+  if(!produtos.length) area.textContent="Nenhum produto cadastrado.";
+ }catch(e){
+  area.textContent="Erro ao carregar produtos.";
+ }
 }
 
-function cadastrar() {
-    const nome = document.getElementById("nome").value.trim();
-    const preco = Number(document.getElementById("preco").value);
+async function cadastrar(){
+ const nome=document.getElementById("nome").value.trim();
+ const preco=Number(document.getElementById("preco").value);
+ const resultado=document.getElementById("resultado");
 
-    if (!nome || !Number.isFinite(preco) || preco <= 0) {
-        document.getElementById("resultado").textContent =
-            "Preencha o nome e um preço válido.";
-        return;
-    }
+ if(!nome||!Number.isFinite(preco)||preco<=0){
+  resultado.textContent="Preencha os dados corretamente.";
+  return;
+ }
 
-    const produtos = JSON.parse(localStorage.getItem("produtos") || "[]");
-    produtos.push({ nome, preco });
-    localStorage.setItem("produtos", JSON.stringify(produtos));
-
-    document.getElementById("nome").value = "";
-    document.getElementById("preco").value = "";
-    document.getElementById("resultado").textContent =
-        "Produto cadastrado neste navegador!";
-    carregar();
-}
-
-function excluir(indice) {
-    const produtos = JSON.parse(localStorage.getItem("produtos") || "[]");
-    produtos.splice(indice, 1);
-    localStorage.setItem("produtos", JSON.stringify(produtos));
-    carregar();
+ try{
+  const resposta=await fetch("/api/produtos",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({nome,preco})
+  });
+  if(!resposta.ok) throw new Error();
+  resultado.textContent="Produto cadastrado!";
+  document.getElementById("nome").value="";
+  document.getElementById("preco").value="";
+  carregar();
+ }catch(e){
+  resultado.textContent="Erro ao cadastrar. Verifique o servidor.";
+ }
 }
 
 carregar();
