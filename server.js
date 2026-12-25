@@ -4,8 +4,8 @@ const path = require("path");
 const app = express();
 
 app.use(express.json());
-
 app.use(express.static(path.join(__dirname, "public")));
+
 let produtos = [];
 
 app.get("/api/produtos", (req, res) => {
@@ -15,8 +15,14 @@ app.get("/api/produtos", (req, res) => {
 app.post("/api/produtos", (req, res) => {
     const { nome, preco } = req.body;
 
+    if (!nome || !Number.isFinite(Number(preco)) || Number(preco) <= 0) {
+        return res.status(400).json({
+            erro: "Nome e preço válido são obrigatórios."
+        });
+    }
+
     produtos.push({
-        nome,
+        nome: nome.trim(),
         preco: Number(preco)
     });
 
