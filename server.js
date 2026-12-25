@@ -123,7 +123,7 @@ app.get("/api/produtos", async (req, res) => {
 });
 
 // Cadastrar produto
-app.post("/api/produtos", async (req, res) => {
+app.post("/api/produtos", protegerAdmin, async (req, res) => {
     const { nome, preco } = req.body;
 
     if (!nome || !Number.isFinite(Number(preco)) ||
