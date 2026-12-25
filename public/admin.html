@@ -19,6 +19,14 @@ button{background:#123b75;color:white;border:0;border-radius:6px}
 
 <div class="card">
 <h2>Cadastrar produto</h2>
+ <h2>Configuração de pagamento PIX</h2>
+
+<label>Chave PIX da loja:</label>
+<input type="text" id="chavePix" placeholder="Digite sua chave PIX">
+
+<button onclick="salvarPix()">Salvar chave PIX</button>
+
+<p id="mensagemPix"></p>
 <input id="nome" placeholder="Nome do produto">
 <input id="preco" type="number" step="0.01" placeholder="Preço em reais">
 <button onclick="cadastrar()">Cadastrar produto</button>
@@ -77,6 +85,29 @@ async function cadastrar(){
 }
 
 carregar();
+ async function salvarPix() {
+    const chave = document.getElementById("chavePix").value;
+
+    if (!chave.trim()) {
+        alert("Digite sua chave PIX!");
+        return;
+    }
+
+    const resposta = await fetch("/api/pix", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ chave })
+    });
+
+    if (resposta.ok) {
+        document.getElementById("mensagemPix").innerText =
+            "Chave PIX salva com sucesso!";
+    } else {
+        alert("Erro ao salvar a chave PIX.");
+    }
+ }
 </script>
 </body>
 </html>
