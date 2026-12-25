@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -40,34 +41,58 @@
                     botao.textContent = "COMPRAR VIA PIX";
 
                     botao.onclick = async function() {
-                        try {
-                            const respostaPix = await fetch("/api/pix");
-                            const dados = await respostaPix.json();
+                        botao.disabled = true;
 
-                            if (!dados.chave) {
-                                alert("Chave PIX ainda não configurada.");
-                                return;
+                        try {
+                            const resposta = await fetch("/api/pedidos", {
+                                method: "POST",
+                                headers: {
+                                    "Content-Type": "application/json"
+                                },
+                                body: JSON.stringify({
+                                    produto_id: produto.id
+                                })
+                            });
+
+                            const dados = await resposta.json();
+
+                            if (!resposta.ok) {
+                                throw new Error(dados.erro || "Erro ao criar pedido.");
                             }
 
-                            const mensagem =
-                                "Produto: " + produto.nome +
-                                "\nValor: " + preco.textContent +
-                                "\nChave PIX: " + dados.chave;
+                            const pedido = dados.pedido;
+                            const chave = dados.chave_pix;
 
-                            alert(mensagem);
+                            if (!pedido || !chave) {
+                                throw new Error("Resposta incompleta do servidor.");
+                            }
+
+                            alert(
+                                "PEDIDO CRIADO!\n\n" +
+                                "Pedido: " + pedido.id +
+                                "\nProduto: " + pedido.nome_produto +
+                                "\nValor: R$ " +
+                                Number(pedido.preco).toFixed(2).replace(".", ",") +
+                                "\nStatus: " + pedido.status +
+                                "\n\nChave PIX:\n" + chave
+                            );
 
                             if (navigator.clipboard) {
-                                await navigator.clipboard.writeText(dados.chave);
+                                await navigator.clipboard.writeText(chave);
                                 alert("Chave PIX copiada!");
                             }
+
                         } catch (erro) {
-                            alert("Não foi possível consultar a chave PIX.");
+                            alert(erro.message || "Não foi possível criar o pedido.");
+                        } finally {
+                            botao.disabled = false;
                         }
                     };
 
                     item.append(nome, preco, botao);
                     area.appendChild(item);
                 });
+
             } catch (erro) {
                 area.textContent = "Não foi possível carregar os produtos.";
             }
@@ -75,13 +100,5 @@
 
         carregarProdutos();
     </script>
-    <h2>Baixe nosso aplicativo</h2>
-
-<a href="https://drive.google.com/uc?export=download&id=1eDg0fbl07TFYqg7qJNcRHNXkiULOwBI2" target="_blank">
-<button>BAIXAR APLICATIVO APK</button>
-</a>
 </body>
 </html>
-
-
-
