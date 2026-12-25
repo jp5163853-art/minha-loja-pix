@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo</title>
+</head>
+<body>
+    <h1>Painel Administrativo</h1>
+    <p>Minha Loja PIX</p>
+    <p id="status">Verificando servidor...</p>
+
+    <script>
+        fetch('/api/status')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('status').innerText =
+                    'Loja: ' + data.loja + ' | Status: ' + data.status;
+            })
+            .catch(() => {
+                document.getElementById('status').innerText =
+                    'Erro ao conectar com o servidor';
+            });
+    </script>
+</body>
+</html>
