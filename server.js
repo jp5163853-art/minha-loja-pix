@@ -1,21 +1,85 @@
 
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 const { Pool } = require("pg");
 
 const app = express();
 
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: {
-        rejectUnauthorized: false
-    }
+    ssl: { rejectUnauthorized: false }
 });
 
-// Criar tabela de produtos
+// Proteção do painel administrativo
+function protegerAdmin(req, res, next) {
+    const auth = req.headers.authorization || "";
+
+    if (!process.env.ADMIN_USER ||
+        !process.env.ADMIN_PASSWORD) {
+        return res.status(503).send("Admin não configurado.");
+    }
+
+    if (!auth.startsWith("Basic ")) {
+        res.set("WWW-Authenticate", 'Basic realm="Minha Loja PIX"');
+        return res.status(401).send("Acesso restrito.");
+    }
+
+    let dados;
+
+    try {
+        dados = Buffer.from(
+            auth.substring(6), "base64"
+        ).toString("utf8");
+    } catch (erro) {
+        return res.status(401).send("Acesso negado.");
+    }
+
+    const separador = dados.indexOf(":");
+
+    if (separador < 0) {
+        return res.status(401).send("Acesso negado.");
+    }
+
+    const usuario = dados.substring(0, separador);
+    const senha = dados.substring(separador + 1);
+
+    function comparar(a, b) {
+        const x = Buffer.from(a);
+        const y = Buffer.from(b);
+
+        return x.length === y.length &&
+            crypto.timingSafeEqual(x, y);
+    }
+
+    if (
+        comparar(usuario, process.env.ADMIN_USER) &&
+        comparar(senha, process.env.ADMIN_PASSWORD)
+    ) {
+        return next();
+    }
+
+    res.set("WWW-Authenticate", 'Basic realm="Minha Loja PIX"');
+    return res.status(401).send("Usuário ou senha incorretos.");
+}
+
+// Proteger painel e rotas administrativas
+app.use((req, res, next) => {
+    if (
+        req.path === "/admin.html" ||
+        req.path.startsWith("/api/admin/")
+    ) {
+        return protegerAdmin(req, res, next);
+    }
+
+    next();
+});
+
+app.use(express.static(path.join(__dirname, "public")));
+
+// Criar tabelas
 async function iniciarBanco() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS produtos (
@@ -24,60 +88,46 @@ async function iniciarBanco() {
             preco NUMERIC(10,2) NOT NULL
         )
     `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS pedidos (
+            id SERIAL PRIMARY KEY,
+            produto_id INTEGER REFERENCES produtos(id),
+            nome_produto TEXT NOT NULL,
+            preco NUMERIC(10,2) NOT NULL,
+            status TEXT NOT NULL DEFAULT 'aguardando pagamento',
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            aprovado_em TIMESTAMP
+        )
+    `);
 }
 
-// Configuração PIX
+// PIX
 app.get("/api/pix", (req, res) => {
     res.json({
         chave: process.env.CHAVE_PIX || ""
     });
 });
 
-app.post("/api/pix", (req, res) => {
-    const { chave } = req.body;
-
-    if (!chave || !chave.trim()) {
-        return res.status(400).json({
-            erro: "Chave PIX inválida"
-        });
-    }
-
-    if (chave !== process.env.CHAVE_PIX) {
-        return res.status(403).json({
-            erro: "A chave PIX deve ser configurada na Render"
-        });
-    }
-
-    res.json({
-        mensagem: "Chave PIX configurada"
-    });
-});
-
-// Listar produtos salvos
+// Listar produtos
 app.get("/api/produtos", async (req, res) => {
     try {
         const resultado = await pool.query(
             "SELECT * FROM produtos ORDER BY id DESC"
         );
-
         res.json(resultado.rows);
     } catch (erro) {
         console.error(erro);
-        res.status(500).json({
-            erro: "Erro ao buscar produtos"
-        });
+        res.status(500).json({ erro: "Erro ao buscar produtos" });
     }
 });
 
-// Cadastrar produto no banco
+// Cadastrar produto
 app.post("/api/produtos", async (req, res) => {
     const { nome, preco } = req.body;
 
-    if (
-        !nome ||
-        !Number.isFinite(Number(preco)) ||
-        Number(preco) <= 0
-    ) {
+    if (!nome || !Number.isFinite(Number(preco)) ||
+        Number(preco) <= 0) {
         return res.status(400).json({
             erro: "Nome e preço válido são obrigatórios."
         });
@@ -85,7 +135,8 @@ app.post("/api/produtos", async (req, res) => {
 
     try {
         const resultado = await pool.query(
-            "INSERT INTO produtos (nome, preco) VALUES ($1, $2) RETURNING *",
+            `INSERT INTO produtos (nome, preco)
+             VALUES ($1, $2) RETURNING *`,
             [nome.trim(), Number(preco)]
         );
 
@@ -95,17 +146,105 @@ app.post("/api/produtos", async (req, res) => {
         });
     } catch (erro) {
         console.error(erro);
-        res.status(500).json({
-            erro: "Erro ao cadastrar produto"
-        });
+        res.status(500).json({ erro: "Erro ao cadastrar produto" });
     }
 });
 
-// Painel administrativo
-app.get("/admin.html", (req, res) => {
-    res.sendFile(
-        path.join(__dirname, "public", "admin.html")
-    );
+// Criar pedido
+app.post("/api/pedidos", async (req, res) => {
+    const produtoId = Number(req.body.produto_id);
+
+    if (!Number.isInteger(produtoId) || produtoId <= 0) {
+        return res.status(400).json({ erro: "Produto inválido." });
+    }
+
+    try {
+        const produto = await pool.query(
+            "SELECT * FROM produtos WHERE id = $1",
+            [produtoId]
+        );
+
+        if (produto.rows.length === 0) {
+            return res.status(404).json({ erro: "Produto não encontrado." });
+        }
+
+        const p = produto.rows[0];
+
+        const pedido = await pool.query(
+            `INSERT INTO pedidos
+             (produto_id, nome_produto, preco)
+             VALUES ($1, $2, $3) RETURNING *`,
+            [p.id, p.nome, p.preco]
+        );
+
+        res.json({
+            pedido: pedido.rows[0],
+            chave_pix: process.env.CHAVE_PIX || ""
+        });
+    } catch (erro) {
+        console.error(erro);
+        res.status(500).json({ erro: "Erro ao criar pedido." });
+    }
+});
+
+// Consultar status do pedido
+app.get("/api/pedidos/:id", async (req, res) => {
+    try {
+        const resultado = await pool.query(
+            "SELECT id, nome_produto, preco, status FROM pedidos WHERE id = $1",
+            [req.params.id]
+        );
+
+        if (!resultado.rows.length) {
+            return res.status(404).json({ erro: "Pedido não encontrado." });
+        }
+
+        res.json(resultado.rows[0]);
+    } catch (erro) {
+        res.status(500).json({ erro: "Erro ao consultar pedido." });
+    }
+});
+
+// Listar pedidos no painel
+app.get("/api/admin/pedidos", async (req, res) => {
+    try {
+        const resultado = await pool.query(
+            "SELECT * FROM pedidos ORDER BY id DESC"
+        );
+        res.json(resultado.rows);
+    } catch (erro) {
+        console.error(erro);
+        res.status(500).json({ erro: "Erro ao listar pedidos." });
+    }
+});
+
+// Aprovar pagamento manualmente
+app.post("/api/admin/pedidos/:id/aprovar", async (req, res) => {
+    try {
+        const resultado = await pool.query(
+            `UPDATE pedidos
+             SET status = 'pagamento aprovado',
+                 aprovado_em = CURRENT_TIMESTAMP
+             WHERE id = $1
+             AND status = 'aguardando pagamento'
+             RETURNING *`,
+            [req.params.id]
+        );
+
+        if (!resultado.rows.length) {
+            return res.status(400).json({
+                erro: "Pedido inexistente ou já processado."
+            });
+        }
+
+        res.json({
+            mensagem: "Pagamento aprovado.",
+            pedido: resultado.rows[0]
+        });
+    } catch (erro) {
+        console.error(erro);
+        res.status(500).json({ erro: "Erro ao aprovar pagamento." });
+    }
 });
 
 // Status da loja
@@ -125,6 +264,6 @@ iniciarBanco()
         });
     })
     .catch((erro) => {
-        console.error("Erro ao iniciar banco de dados:", erro);
+        console.error("Erro ao iniciar banco:", erro);
         process.exit(1);
     });
