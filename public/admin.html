@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -5,31 +6,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin - Minha Loja PIX</title>
 <style>
-body{font-family:Arial;background:#f1f5f9;padding:20px}
-.container{max-width:600px;margin:auto}
-.card{background:white;padding:20px;margin:15px 0;border-radius:10px}
-input,button{width:100%;padding:12px;margin-top:10px;box-sizing:border-box}
-button{background:#123b75;color:white;border:0;border-radius:6px}
+body {
+    font-family: Arial;
+    background: #f1f5f9;
+    padding: 15px;
+}
+.container {
+    max-width: 650px;
+    margin: auto;
+}
+.card {
+    background: white;
+    padding: 20px;
+    margin: 15px 0;
+    border-radius: 10px;
+}
+input, button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    box-sizing: border-box;
+}
+button {
+    background: #123b75;
+    color: white;
+    border: 0;
+    border-radius: 6px;
+}
+.aprovar {
+    background: #16803c;
+}
+.pedido {
+    border: 1px solid #ddd;
+    padding: 12px;
+    margin-top: 12px;
+    border-radius: 8px;
+}
+.status {
+    font-weight: bold;
+}
 </style>
 </head>
+
 <body>
 <div class="container">
+
 <h1>Painel Administrativo</h1>
- <h2>Minha Loja PIX</h2>
+<h2>Minha Loja PIX</h2>
+
+<div class="card">
+<h2>Configuração PIX</h2>
+<p>Chave PIX cadastrada:</p>
+<p id="chavePix">Carregando...</p>
+</div>
 
 <div class="card">
 <h2>Cadastrar produto</h2>
- <h2>Configuração de pagamento PIX</h2>
 
-<label>Chave PIX da loja:</label>
-<input type="text" id="chavePix" placeholder="Digite sua chave PIX">
-
-<button onclick="salvarPix()">Salvar chave PIX</button>
-
-<p id="mensagemPix"></p>
 <input id="nome" placeholder="Nome do produto">
-<input id="preco" type="number" step="0.01" placeholder="Preço em reais">
-<button onclick="cadastrar()">Cadastrar produto</button>
+
+<input id="preco" type="number"
+step="0.01" placeholder="Preço em reais">
+
+<button onclick="cadastrar()">
+Cadastrar produto
+</button>
+
 <p id="resultado"></p>
 </div>
 
@@ -37,77 +79,195 @@ button{background:#123b75;color:white;border:0;border-radius:6px}
 <h2>Produtos cadastrados</h2>
 <div id="produtos">Carregando...</div>
 </div>
+
+<div class="card">
+<h2>Pedidos recebidos</h2>
+
+<button onclick="carregarPedidos()">
+Atualizar pedidos
+</button>
+
+<div id="pedidos">Carregando pedidos...</div>
+</div>
+
 </div>
 
 <script>
-async function carregar(){
- const area=document.getElementById("produtos");
- try{
-  const resposta=await fetch("/api/produtos");
-  if(!resposta.ok) throw new Error();
-  const produtos=await resposta.json();
-  area.innerHTML="";
-  produtos.forEach(p=>{
-   const item=document.createElement("p");
-   item.textContent=p.nome+" - R$ "+Number(p.preco).toFixed(2);
-   area.appendChild(item);
-  });
-  if(!produtos.length) area.textContent="Nenhum produto cadastrado.";
- }catch(e){
-  area.textContent="Erro ao carregar produtos.";
- }
+
+async function carregarPix() {
+    try {
+        const resposta = await fetch("/api/pix");
+        const dados = await resposta.json();
+
+        document.getElementById("chavePix").textContent =
+            dados.chave || "Nenhuma chave configurada.";
+    } catch (erro) {
+        document.getElementById("chavePix").textContent =
+            "Erro ao carregar chave PIX.";
+    }
 }
 
-async function cadastrar(){
- const nome=document.getElementById("nome").value.trim();
- const preco=Number(document.getElementById("preco").value);
- const resultado=document.getElementById("resultado");
+async function carregar() {
+    const area = document.getElementById("produtos");
 
- if(!nome||!Number.isFinite(preco)||preco<=0){
-  resultado.textContent="Preencha os dados corretamente.";
-  return;
- }
+    try {
+        const resposta = await fetch("/api/produtos");
 
- try{
-  const resposta=await fetch("/api/produtos",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({nome,preco})
-  });
-  if(!resposta.ok) throw new Error();
-  resultado.textContent="Produto cadastrado!";
-  document.getElementById("nome").value="";
-  document.getElementById("preco").value="";
-  carregar();
- }catch(e){
-  resultado.textContent="Erro ao cadastrar. Verifique o servidor.";
- }
+        if (!resposta.ok) throw new Error();
+
+        const produtos = await resposta.json();
+        area.innerHTML = "";
+
+        produtos.forEach(p => {
+            const item = document.createElement("p");
+
+            item.textContent =
+                p.nome + " - R$ " +
+                Number(p.preco).toFixed(2).replace(".", ",");
+
+            area.appendChild(item);
+        });
+
+        if (!produtos.length) {
+            area.textContent = "Nenhum produto cadastrado.";
+        }
+
+    } catch (erro) {
+        area.textContent = "Erro ao carregar produtos.";
+    }
 }
 
-carregar();
- async function salvarPix() {
-    const chave = document.getElementById("chavePix").value;
+async function cadastrar() {
+    const nome = document.getElementById("nome").value.trim();
+    const preco = Number(document.getElementById("preco").value);
+    const resultado = document.getElementById("resultado");
 
-    if (!chave.trim()) {
-        alert("Digite sua chave PIX!");
+    if (!nome || !Number.isFinite(preco) || preco <= 0) {
+        resultado.textContent = "Preencha os dados corretamente.";
         return;
     }
 
-    const resposta = await fetch("/api/pix", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ chave })
-    });
+    try {
+        const resposta = await fetch("/api/produtos", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({nome, preco})
+        });
 
-    if (resposta.ok) {
-        document.getElementById("mensagemPix").innerText =
-            "Chave PIX salva com sucesso!";
-    } else {
-        alert("Erro ao salvar a chave PIX.");
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Erro ao cadastrar.");
+        }
+
+        resultado.textContent = "Produto cadastrado com sucesso!";
+
+        document.getElementById("nome").value = "";
+        document.getElementById("preco").value = "";
+
+        carregar();
+
+    } catch (erro) {
+        resultado.textContent = erro.message;
     }
- }
+}
+
+async function carregarPedidos() {
+    const area = document.getElementById("pedidos");
+
+    area.textContent = "Carregando pedidos...";
+
+    try {
+        const resposta = await fetch("/api/admin/pedidos");
+
+        if (!resposta.ok) {
+            throw new Error("Não foi possível acessar os pedidos.");
+        }
+
+        const pedidos = await resposta.json();
+        area.innerHTML = "";
+
+        if (!pedidos.length) {
+            area.textContent = "Nenhum pedido recebido.";
+            return;
+        }
+
+        pedidos.forEach(p => {
+            const card = document.createElement("div");
+            card.className = "pedido";
+
+            const titulo = document.createElement("h3");
+            titulo.textContent = "Pedido #" + p.id;
+
+            const produto = document.createElement("p");
+            produto.textContent = "Produto: " + p.nome_produto;
+
+            const valor = document.createElement("p");
+            valor.textContent = "Valor: R$ " +
+                Number(p.preco).toFixed(2).replace(".", ",");
+
+            const status = document.createElement("p");
+            status.className = "status";
+            status.textContent = "Status: " + p.status;
+
+            card.append(titulo, produto, valor, status);
+
+            if (p.status === "aguardando pagamento") {
+                const botao = document.createElement("button");
+
+                botao.className = "aprovar";
+                botao.textContent = "CONFIRMAR PAGAMENTO";
+
+                botao.onclick = () => aprovar(p.id, botao);
+
+                card.appendChild(botao);
+            }
+
+            area.appendChild(card);
+        });
+
+    } catch (erro) {
+        area.textContent = erro.message;
+    }
+}
+
+async function aprovar(id, botao) {
+    if (!confirm(
+        "Você verificou o recebimento deste PIX no Nubank?"
+    )) {
+        return;
+    }
+
+    botao.disabled = true;
+    botao.textContent = "Processando...";
+
+    try {
+        const resposta = await fetch(
+            "/api/admin/pedidos/" + id + "/aprovar",
+            {method: "POST"}
+        );
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Erro ao aprovar.");
+        }
+
+        alert("Pagamento confirmado com sucesso!");
+
+        carregarPedidos();
+
+    } catch (erro) {
+        alert(erro.message);
+        botao.disabled = false;
+        botao.textContent = "CONFIRMAR PAGAMENTO";
+    }
+}
+
+carregarPix();
+carregar();
+carregarPedidos();
+
 </script>
 </body>
 </html>
