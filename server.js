@@ -1,4 +1,3 @@
-
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
@@ -107,23 +106,22 @@ async function iniciarBanco() {
         ALTER TABLE pedidos
         ADD COLUMN IF NOT EXISTS email_comprador TEXT
     `);
+
+    await pool.query(`
+        ALTER TABLE pedidos
+        ADD COLUMN IF NOT EXISTS email_status TEXT DEFAULT 'pendente'
+    `);
+
+    await pool.query(`
+        ALTER TABLE pedidos
+        ADD COLUMN IF NOT EXISTS email_enviado_em TIMESTAMP
+    `);
+
+    await pool.query(`
+        ALTER TABLE pedidos
+        ADD COLUMN IF NOT EXISTS email_erro TEXT
+    `);
 }
-
-await pool.query(`
-    ALTER TABLE pedidos
-    ADD COLUMN IF NOT EXISTS email_status TEXT DEFAULT 'pendente'
-`);
-
-await pool.query(`
-    ALTER TABLE pedidos
-    ADD COLUMN IF NOT EXISTS email_enviado_em TIMESTAMP
-`);
-
-await pool.query(`
-    ALTER TABLE pedidos
-    ADD COLUMN IF NOT EXISTS email_erro TEXT
-`);
-
 
 // PIX
 app.get("/api/pix", (req, res) => {
@@ -297,3 +295,5 @@ iniciarBanco()
         console.error("Erro ao iniciar banco:", erro);
         process.exit(1);
     });
+
+
