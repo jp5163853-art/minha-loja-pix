@@ -45,6 +45,9 @@ button:disabled {
 .entregar {
     background: #087e8b;
 }
+.entregue {
+    background: #16803c;
+}
 .pedido {
     border: 1px solid #ddd;
     padding: 12px;
@@ -230,6 +233,41 @@ Equipe Minha Loja PIX`;
     window.location.href = linkEmail;
 }
 
+async function marcarEntregue(id, botao) {
+    if (!confirm(
+        "Você já enviou o e-mail com o produto para o comprador?"
+    )) {
+        return;
+    }
+
+    botao.disabled = true;
+    botao.textContent = "Registrando entrega...";
+
+    try {
+        const resposta = await fetch(
+            "/api/admin/pedidos/" + id + "/entregar",
+            { method: "POST" }
+        );
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(
+                dados.erro || dados.mensagem || "Não foi possível registrar a entrega."
+            );
+        }
+
+        alert("Entrega marcada com sucesso!");
+
+        await carregarPedidos();
+
+    } catch (erro) {
+        alert(erro.message);
+        botao.disabled = false;
+        botao.textContent = "MARCAR COMO ENTREGUE";
+    }
+}
+
 async function carregarPedidos() {
     const area = document.getElementById("pedidos");
 
@@ -272,7 +310,24 @@ async function carregarPedidos() {
             status.className = "status";
             status.textContent = "Status: " + p.status;
 
-            card.append(titulo, produto, valor, email, status);
+            const entregaStatus = document.createElement("p");
+            entregaStatus.className = "status";
+
+            const jaEntregue =
+                String(p.entrega_status || "pendente").toLowerCase() === "entregue";
+
+            entregaStatus.textContent = jaEntregue
+                ? "Entrega: ENTREGUE"
+                : "Entrega: PENDENTE";
+
+            card.append(
+                titulo,
+                produto,
+                valor,
+                email,
+                status,
+                entregaStatus
+            );
 
             if (p.status === "aguardando pagamento") {
                 const botao = document.createElement("button");
@@ -312,6 +367,25 @@ async function carregarPedidos() {
                     );
 
                 card.append(botaoCopiar, botaoEntrega);
+
+                if (jaEntregue) {
+                    const botaoConcluido = document.createElement("button");
+                    botaoConcluido.className = "entregue";
+                    botaoConcluido.textContent = "ENTREGA JÁ REGISTRADA";
+                    botaoConcluido.disabled = true;
+
+                    card.appendChild(botaoConcluido);
+
+                } else {
+                    const botaoMarcar = document.createElement("button");
+                    botaoMarcar.className = "entregar";
+                    botaoMarcar.textContent = "MARCAR COMO ENTREGUE";
+
+                    botaoMarcar.onclick = () =>
+                        marcarEntregue(p.id, botaoMarcar);
+
+                    card.appendChild(botaoMarcar);
+                }
             }
 
             area.appendChild(card);
