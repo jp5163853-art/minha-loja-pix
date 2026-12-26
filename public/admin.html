@@ -205,12 +205,15 @@ async function carregarPedidos() {
             const valor = document.createElement("p");
             valor.textContent = "Valor: R$ " +
                 Number(p.preco).toFixed(2).replace(".", ",");
+            const email = document.createElement("p");
+email.textContent = "E-mail do comprador: " +
+    (p.email_comprador || "Não informado");
 
             const status = document.createElement("p");
             status.className = "status";
             status.textContent = "Status: " + p.status;
 
-            card.append(titulo, produto, valor, status);
+            card.append(titulo, produto, valor, email, status);
 
             if (p.status === "aguardando pagamento") {
                 const botao = document.createElement("button");
