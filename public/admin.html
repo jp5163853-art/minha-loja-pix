@@ -1,10 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin - Minha Loja PIX</title>
+
 <style>
 body {
     font-family: Arial;
@@ -33,8 +33,17 @@ button {
     border: 0;
     border-radius: 6px;
 }
+button:disabled {
+    opacity: 0.6;
+}
 .aprovar {
     background: #16803c;
+}
+.copiar {
+    background: #475569;
+}
+.entregar {
+    background: #087e8b;
 }
 .pedido {
     border: 1px solid #ddd;
@@ -93,6 +102,9 @@ Atualizar pedidos
 </div>
 
 <script>
+
+const LINK_PRODUTO =
+"https://drive.google.com/file/d/1eDg0fbl07TFYqg7qJNcRHNXkiULOwBI2/view?usp=drivesdk";
 
 async function carregarPix() {
     try {
@@ -172,6 +184,52 @@ async function cadastrar() {
     }
 }
 
+async function copiarEmail(email, botao) {
+    if (!email) {
+        alert("Este pedido não possui e-mail.");
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(email);
+        botao.textContent = "E-MAIL COPIADO!";
+    } catch (erro) {
+        prompt("Copie o e-mail abaixo:", email);
+    }
+}
+
+function prepararEntrega(email, produto) {
+    if (!email) {
+        alert("Este pedido não possui e-mail.");
+        return;
+    }
+
+    const assunto = "Seu pedido foi aprovado! - Minha Loja PIX";
+
+    const mensagem =
+`Olá! 👋
+
+Seu pagamento foi confirmado e seu pedido foi aprovado!
+
+Seu ${produto} já está disponível para download.
+
+📥 Baixe aqui:
+${LINK_PRODUTO}
+
+Após baixar, basta instalar e abrir o aplicativo para começar a usar!
+
+Obrigado pela preferência! ❤️
+
+Equipe Minha Loja PIX`;
+
+    const linkEmail =
+        "mailto:" + encodeURIComponent(email) +
+        "?subject=" + encodeURIComponent(assunto) +
+        "&body=" + encodeURIComponent(mensagem);
+
+    window.location.href = linkEmail;
+}
+
 async function carregarPedidos() {
     const area = document.getElementById("pedidos");
 
@@ -205,9 +263,10 @@ async function carregarPedidos() {
             const valor = document.createElement("p");
             valor.textContent = "Valor: R$ " +
                 Number(p.preco).toFixed(2).replace(".", ",");
+
             const email = document.createElement("p");
-email.textContent = "E-mail do comprador: " +
-    (p.email_comprador || "Não informado");
+            email.textContent = "E-mail do comprador: " +
+                (p.email_comprador || "Não informado");
 
             const status = document.createElement("p");
             status.className = "status";
@@ -224,6 +283,35 @@ email.textContent = "E-mail do comprador: " +
                 botao.onclick = () => aprovar(p.id, botao);
 
                 card.appendChild(botao);
+            }
+
+            const statusNormalizado =
+                String(p.status).toLowerCase();
+
+            const aprovado =
+                statusNormalizado.includes("aprov") ||
+                statusNormalizado.includes("conclu");
+
+            if (aprovado && p.email_comprador) {
+
+                const botaoCopiar = document.createElement("button");
+                botaoCopiar.className = "copiar";
+                botaoCopiar.textContent = "COPIAR E-MAIL";
+
+                botaoCopiar.onclick = () =>
+                    copiarEmail(p.email_comprador, botaoCopiar);
+
+                const botaoEntrega = document.createElement("button");
+                botaoEntrega.className = "entregar";
+                botaoEntrega.textContent = "PREPARAR E-MAIL DE ENTREGA";
+
+                botaoEntrega.onclick = () =>
+                    prepararEntrega(
+                        p.email_comprador,
+                        p.nome_produto
+                    );
+
+                card.append(botaoCopiar, botaoEntrega);
             }
 
             area.appendChild(card);
@@ -274,3 +362,6 @@ carregarPedidos();
 </script>
 </body>
 </html>
+
+
+
