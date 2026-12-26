@@ -109,6 +109,22 @@ async function iniciarBanco() {
     `);
 }
 
+await pool.query(`
+    ALTER TABLE pedidos
+    ADD COLUMN IF NOT EXISTS email_status TEXT DEFAULT 'pendente'
+`);
+
+await pool.query(`
+    ALTER TABLE pedidos
+    ADD COLUMN IF NOT EXISTS email_enviado_em TIMESTAMP
+`);
+
+await pool.query(`
+    ALTER TABLE pedidos
+    ADD COLUMN IF NOT EXISTS email_erro TEXT
+`);
+
+
 // PIX
 app.get("/api/pix", (req, res) => {
     res.json({
