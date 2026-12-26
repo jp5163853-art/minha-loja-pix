@@ -82,9 +82,6 @@ app.use(express.static(path.join(__dirname, "public")));
 // Criar tabelas
 async function iniciarBanco() {
     await pool.query(`
-    ALTER TABLE pedidos
-        ADD COLUMN IF NOT EXISTS email_comprador TEXT
-    `);
         CREATE TABLE IF NOT EXISTS produtos (
             id SERIAL PRIMARY KEY,
             nome TEXT NOT NULL,
@@ -100,8 +97,14 @@ async function iniciarBanco() {
             preco NUMERIC(10,2) NOT NULL,
             status TEXT NOT NULL DEFAULT 'aguardando pagamento',
             criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            aprovado_em TIMESTAMP
+            aprovado_em TIMESTAMP,
+            email_comprador TEXT
         )
+    `);
+
+    await pool.query(`
+        ALTER TABLE pedidos
+        ADD COLUMN IF NOT EXISTS email_comprador TEXT
     `);
 }
 
@@ -156,7 +159,7 @@ app.post("/api/produtos", protegerAdmin, async (req, res) => {
 // Criar pedido
 app.post("/api/pedidos", async (req, res) => {
     const produtoId = Number(req.body.produto_id);
-        const email = String(req.body.email || "").trim().toLowerCase();
+    const email = String(req.body.email || "").trim().toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return res.status(400).json({
@@ -180,7 +183,7 @@ app.post("/api/pedidos", async (req, res) => {
 
         const p = produto.rows[0];
 
-            const pedido = await pool.query(
+        const pedido = await pool.query(
             `INSERT INTO pedidos
              (produto_id, nome_produto, preco, email_comprador)
              VALUES ($1, $2, $3, $4) RETURNING *`,
