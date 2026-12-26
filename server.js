@@ -121,6 +121,17 @@ async function iniciarBanco() {
         ALTER TABLE pedidos
         ADD COLUMN IF NOT EXISTS email_erro TEXT
     `);
+
+    // Controle de entrega
+    await pool.query(`
+        ALTER TABLE pedidos
+        ADD COLUMN IF NOT EXISTS entrega_status TEXT DEFAULT 'pendente'
+    `);
+
+    await pool.query(`
+        ALTER TABLE pedidos
+        ADD COLUMN IF NOT EXISTS entregado_em TIMESTAMP
+    `);
 }
 
 // PIX
@@ -275,6 +286,39 @@ app.post("/api/admin/pedidos/:id/aprovar", async (req, res) => {
     }
 });
 
+// Marcar pedido como entregue
+app.post("/api/admin/pedidos/:id/entregar", async (req, res) => {
+    try {
+        const resultado = await pool.query(
+            `UPDATE pedidos
+             SET entrega_status = 'entregue',
+                 entregado_em = CURRENT_TIMESTAMP
+             WHERE id = $1
+             AND status = 'pagamento aprovado'
+             AND COALESCE(entrega_status, 'pendente') = 'pendente'
+             RETURNING *`,
+            [req.params.id]
+        );
+
+        if (!resultado.rows.length) {
+            return res.status(400).json({
+                erro: "Pedido não encontrado, não aprovado ou já entregue."
+            });
+        }
+
+        res.json({
+            mensagem: "Entrega registrada com sucesso!",
+            pedido: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error(erro);
+        res.status(500).json({
+            erro: "Erro ao registrar entrega."
+        });
+    }
+});
+
 // Status da loja
 app.get("/api/status", (req, res) => {
     res.json({
@@ -295,5 +339,6 @@ iniciarBanco()
         console.error("Erro ao iniciar banco:", erro);
         process.exit(1);
     });
+
 
 
